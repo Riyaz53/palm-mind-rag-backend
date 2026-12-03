@@ -1,5 +1,23 @@
-# Runs everything the API needs. Start with:  docker compose up -d
+# Runs the API and everything it needs. Start with:  docker compose up -d --build
 services:
+  api:
+    build: .
+    env_file: .env
+    # Inside Docker the services find each other by name, not "localhost"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-rag}:${POSTGRES_PASSWORD:-rag_password}@db:5432/${POSTGRES_DB:-rag_db}
+      REDIS_URL: redis://redis:6379/0
+      QDRANT_URL: http://qdrant:6333
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+
   db:
     image: postgres:17-alpine
     environment:
