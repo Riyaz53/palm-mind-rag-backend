@@ -1,0 +1,24 @@
+# Settings for the dev tools (the app itself is installed from requirements.txt)
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+exclude = ["venv/", "alembic/"]
+
+[[tool.mypy.overrides]]
+# These libraries ship without type information
+module = ["fakeredis.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+exclude = ["venv", "alembic/versions"]
+
+[tool.ruff.lint]
+# E/F: basic errors, I: sorted imports, UP: modern Python syntax, B: likely bugs
+select = ["E", "F", "I", "UP", "B"]

@@ -1,0 +1,8 @@
+# Everything the app needs, plus tools for testing and checking the code
+-r requirements.txt
+
+pytest==9.2.0
+httpx==0.29.0
+fakeredis==2.41.0
+mypy==2.4.1
+ruff==0.17.6

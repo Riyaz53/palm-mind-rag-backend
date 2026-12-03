@@ -1,0 +1,25 @@
+# Web framework, the server that runs it, and file upload support
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+python-multipart==0.0.34
+
+# SQL database: ORM, PostgreSQL driver, migrations
+SQLAlchemy==2.1.9
+psycopg2-binary==2.9.13
+alembic==1.20.1
+
+# Settings from .env, and email validation for Pydantic
+pydantic==2.14.4
+pydantic-settings==2.16.4
+email-validator==2.4.0
+
+# Reading text out of PDF files
+pypdf==7.2.0
+
+# Gemini (LLM + embeddings), Qdrant (vector database), Redis (chat memory)
+google-genai==3.7.0
+qdrant-client==1.20.0
+redis==8.2.0
+
+# Time zone data (Windows has no built-in time zone database)
+tzdata==2026.6
