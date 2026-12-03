@@ -5,7 +5,7 @@ FastAPI calls these for us (dependency injection). In tests we swap them
 for fakes with app.dependency_overrides, so no real Gemini/Qdrant/Redis is needed.
 
 @lru_cache on a function with no arguments = "create it once, then reuse it".
-Clients like Qdrant keep a connection pool, so one shared client is right.
+Clients like Qdrant and Redis keep a connection pool, so one shared client is right.
 """
 
 from functools import lru_cache
@@ -14,12 +14,16 @@ from typing import Annotated
 from fastapi import Depends
 from google import genai
 from qdrant_client import QdrantClient
+from redis import Redis
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.integrations.chat_memory import ChatMemory, RedisChatMemory
 from app.integrations.embeddings import Embedder, GeminiEmbedder
+from app.integrations.llm import ChatModel, GeminiChatModel
 from app.integrations.vector_store import QdrantVectorStore, VectorStore
+from app.services.chat_service import ChatService
 from app.services.ingestion_service import IngestionService
 
 # Write "db: DbSession" in a route instead of "db: Session = Depends(get_db)"
@@ -40,20 +44,50 @@ def get_embedder() -> Embedder:
 
 
 @lru_cache
+def get_chat_model() -> ChatModel:
+    return GeminiChatModel(get_genai_client(), settings.chat_model)
+
+
+@lru_cache
 def get_vector_store() -> VectorStore:
     client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key, timeout=10)
     return QdrantVectorStore(client, settings.qdrant_collection, settings.embedding_dimensions)
 
 
+@lru_cache
+def get_chat_memory() -> ChatMemory:
+    # decode_responses=True: Redis gives us str instead of bytes
+    redis = Redis.from_url(settings.redis_url, decode_responses=True, socket_timeout=5)
+    return RedisChatMemory(redis, settings.chat_history_messages, settings.chat_session_ttl_seconds)
+
+
+EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
+ChatModelDep = Annotated[ChatModel, Depends(get_chat_model)]
+VectorStoreDep = Annotated[VectorStore, Depends(get_vector_store)]
+ChatMemoryDep = Annotated[ChatMemory, Depends(get_chat_memory)]
+
+
 # ---------- services (a new one per request, with that request's db session) ----------
 
 
-def get_ingestion_service(
-    db: DbSession,
-    embedder: Annotated[Embedder, Depends(get_embedder)],
-    vector_store: Annotated[VectorStore, Depends(get_vector_store)],
-) -> IngestionService:
+def get_ingestion_service(db: DbSession, embedder: EmbedderDep, vector_store: VectorStoreDep) -> IngestionService:
     return IngestionService(db, embedder, vector_store, settings.max_upload_bytes)
 
 
+def get_chat_service(
+    chat_model: ChatModelDep,
+    embedder: EmbedderDep,
+    vector_store: VectorStoreDep,
+    memory: ChatMemoryDep,
+) -> ChatService:
+    return ChatService(
+        chat_model=chat_model,
+        embedder=embedder,
+        vector_store=vector_store,
+        memory=memory,
+        top_k=settings.retrieval_top_k,
+    )
+
+
 IngestionServiceDep = Annotated[IngestionService, Depends(get_ingestion_service)]
+ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
