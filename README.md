@@ -16,7 +16,7 @@ The RAG pipeline is written by hand. It uses no LangChain, no `RetrievalQAChain`
 | Vector database | Qdrant |
 | Metadata + bookings | PostgreSQL, SQLAlchemy 2.0, Alembic |
 | Chat memory | Redis |
-| Quality | pytest (48 tests), mypy `--strict`, ruff, GitHub Actions |
+| Quality | pytest (52 tests), mypy `--strict`, ruff, GitHub Actions |
 
 ## Quick start (Docker)
 
@@ -171,7 +171,8 @@ All settings are environment variables (see `.env.example`):
 |---|---|---|
 | `DATABASE_URL` | required | PostgreSQL URL |
 | `GEMINI_API_KEY` | required | |
-| `CHAT_MODEL` | `gemini-flash-latest` | any Gemini chat model |
+| `CHAT_MODEL` | `gemini-3.5-flash-lite` | fast, and was available on the free tier when tested |
+| `CHAT_FALLBACK_MODELS` | `gemini-3.8-flash` | tried in order if the main model is overloaded (503/429) |
 | `EMBEDDING_MODEL` | `gemini-embedding-001` | |
 | `EMBEDDING_DIMENSIONS` | `768` | must match the Qdrant collection |
 | `REDIS_URL` | `redis://localhost:6379/0` | |
@@ -189,6 +190,6 @@ All settings are environment variables (see `.env.example`):
 | 413 | file larger than `MAX_UPLOAD_MB` |
 | 415 | not a `.pdf` / `.txt` file |
 | 422 | invalid request body (FastAPI/Pydantic validation) |
-| 503 | Gemini, Qdrant or Redis unavailable |
+| 503 | Gemini, Qdrant or Redis unavailable (after retries and model fallback) |
 
 Every error uses the same shape: `{"detail": "..."}`.

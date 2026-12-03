@@ -39,10 +39,11 @@ DbSession = Annotated[Session, Depends(get_db)]
 def get_genai_client() -> genai.Client:
     # The SDK retries busy/failed calls by itself (5 times, waiting up to 60 s).
     # That could keep a user waiting for minutes, so we keep it short:
-    # 3 attempts, at most 8 s apart, and give up on one call after 60 s.
+    # 2 attempts per model and give up on one call after 30 s, then our own
+    # fallback moves on to the next model (see GeminiChatModel).
     http_options = types.HttpOptions(
-        timeout=60_000,  # milliseconds
-        retry_options=types.HttpRetryOptions(attempts=3, initial_delay=1.0, max_delay=8.0),
+        timeout=30_000,  # milliseconds
+        retry_options=types.HttpRetryOptions(attempts=2, initial_delay=1.0, max_delay=4.0),
     )
     return genai.Client(api_key=settings.gemini_api_key, http_options=http_options)
 

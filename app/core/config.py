@@ -23,9 +23,9 @@ class Settings(BaseSettings):
 
     # --- Gemini ---
     gemini_api_key: str
-    chat_model: str = "gemini-3.8-flash"
+    chat_model: str = "gemini-3.5-flash-lite"
     # Tried in order when the main model is overloaded (comma separated)
-    chat_fallback_models: str = "gemini-3.6-flash,gemini-3.5-flash-lite"
+    chat_fallback_models: str = "gemini-3.8-flash"
     embedding_model: str = "gemini-embedding-001"
     # Gemini can shorten its vectors. 768 numbers per chunk is plenty for
     # search and uses a quarter of the space of the full 3072.
