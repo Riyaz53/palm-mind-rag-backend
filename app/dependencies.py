@@ -23,6 +23,7 @@ from app.integrations.chat_memory import ChatMemory, RedisChatMemory
 from app.integrations.embeddings import Embedder, GeminiEmbedder
 from app.integrations.llm import ChatModel, GeminiChatModel
 from app.integrations.vector_store import QdrantVectorStore, VectorStore
+from app.services.booking_service import BookingService
 from app.services.chat_service import ChatService
 from app.services.ingestion_service import IngestionService
 
@@ -74,18 +75,28 @@ def get_ingestion_service(db: DbSession, embedder: EmbedderDep, vector_store: Ve
     return IngestionService(db, embedder, vector_store, settings.max_upload_bytes)
 
 
+def get_booking_service(db: DbSession) -> BookingService:
+    return BookingService(db, settings.tz)
+
+
+BookingServiceDep = Annotated[BookingService, Depends(get_booking_service)]
+
+
 def get_chat_service(
     chat_model: ChatModelDep,
     embedder: EmbedderDep,
     vector_store: VectorStoreDep,
     memory: ChatMemoryDep,
+    booking_service: BookingServiceDep,
 ) -> ChatService:
     return ChatService(
         chat_model=chat_model,
         embedder=embedder,
         vector_store=vector_store,
         memory=memory,
+        booking_service=booking_service,
         top_k=settings.retrieval_top_k,
+        tz=settings.tz,
     )
 
 

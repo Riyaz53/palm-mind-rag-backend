@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, status
 
 from app.dependencies import ChatServiceDep
+from app.schemas.booking import BookingRead
 from app.schemas.chat import SESSION_ID_PATTERN, ChatHistoryResponse, ChatRequest, ChatResponse, SourceChunk
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
@@ -34,6 +35,7 @@ def chat(request: ChatRequest, service: ChatServiceDep) -> ChatResponse:
             )
             for hit in result.sources
         ],
+        booking=BookingRead.model_validate(result.booking) if result.booking else None,
     )
 
 

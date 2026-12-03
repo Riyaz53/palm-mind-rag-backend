@@ -3,6 +3,7 @@ All the text we send to the LLM, in one place, so it's easy to read and tune.
 """
 
 from collections.abc import Sequence
+from datetime import datetime
 
 from app.integrations.vector_store import SearchHit
 from app.schemas.chat import ChatMessage
@@ -33,15 +34,27 @@ Rules for answering questions:
 - Keep answers short and clear. Mention the file name when it helps the user.
 - Use the earlier conversation to understand follow-up questions.
 
+Interview booking:
+- The user can also book a job interview. You need their full name, email, date and time.
+- Ask for any missing details. Never guess or make up a name, email, date or time.
+- Turn dates like "tomorrow" or "next Monday" into YYYY-MM-DD, and times like "3pm" into 24-hour HH:MM,
+  using the current date and time below.
+- Before booking, repeat all four details and ask the user to confirm.
+  Call the book_interview tool only after the user confirms.
+
+Current date and time: {now}
+
 CONTEXT:
 {context}"""
 
 
-def build_answer_system_prompt(hits: Sequence[SearchHit]) -> str:
+def build_answer_system_prompt(hits: Sequence[SearchHit], now: datetime) -> str:
     if hits:
         context = "\n\n".join(
             f"[{i}] (file: {hit.filename}, part {hit.chunk_index + 1})\n{hit.text}" for i, hit in enumerate(hits, 1)
         )
     else:
         context = "(no relevant documents found)"
-    return ANSWER_SYSTEM_PROMPT.format(context=context)
+    # e.g. "Thursday, 2026-12-03 17:30 (Asia/Kathmandu)": the weekday helps with "next Monday"
+    now_text = f"{now:%A, %Y-%m-%d %H:%M} ({now.tzinfo})"
+    return ANSWER_SYSTEM_PROMPT.format(now=now_text, context=context)
