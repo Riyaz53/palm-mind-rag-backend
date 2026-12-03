@@ -23,7 +23,9 @@ class Settings(BaseSettings):
 
     # --- Gemini ---
     gemini_api_key: str
-    chat_model: str = "gemini-flash-latest"
+    chat_model: str = "gemini-3.8-flash"
+    # Tried in order when the main model is overloaded (comma separated)
+    chat_fallback_models: str = "gemini-3.6-flash,gemini-3.5-flash-lite"
     embedding_model: str = "gemini-embedding-001"
     # Gemini can shorten its vectors. 768 numbers per chunk is plenty for
     # search and uses a quarter of the space of the full 3072.
@@ -60,6 +62,12 @@ class Settings(BaseSettings):
     @cached_property
     def tz(self) -> ZoneInfo:
         return ZoneInfo(self.timezone)
+
+    @property
+    def chat_models(self) -> list[str]:
+        """Main model first, then the fallbacks."""
+        fallbacks = [m.strip() for m in self.chat_fallback_models.split(",") if m.strip()]
+        return [self.chat_model, *[m for m in fallbacks if m != self.chat_model]]
 
     @property
     def max_upload_bytes(self) -> int:

@@ -13,6 +13,7 @@ from typing import Annotated
 
 from fastapi import Depends
 from google import genai
+from google.genai import types
 from qdrant_client import QdrantClient
 from redis import Redis
 from sqlalchemy.orm import Session
@@ -36,7 +37,14 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 @lru_cache
 def get_genai_client() -> genai.Client:
-    return genai.Client(api_key=settings.gemini_api_key)
+    # The SDK retries busy/failed calls by itself (5 times, waiting up to 60 s).
+    # That could keep a user waiting for minutes, so we keep it short:
+    # 3 attempts, at most 8 s apart, and give up on one call after 60 s.
+    http_options = types.HttpOptions(
+        timeout=60_000,  # milliseconds
+        retry_options=types.HttpRetryOptions(attempts=3, initial_delay=1.0, max_delay=8.0),
+    )
+    return genai.Client(api_key=settings.gemini_api_key, http_options=http_options)
 
 
 @lru_cache
@@ -46,7 +54,7 @@ def get_embedder() -> Embedder:
 
 @lru_cache
 def get_chat_model() -> ChatModel:
-    return GeminiChatModel(get_genai_client(), settings.chat_model)
+    return GeminiChatModel(get_genai_client(), settings.chat_models)
 
 
 @lru_cache

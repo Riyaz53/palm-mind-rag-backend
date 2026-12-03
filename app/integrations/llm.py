@@ -10,6 +10,7 @@ gave all the details, Gemini replies with "call book_interview with these
 arguments" instead of text. Our own code then checks and saves the booking.
 """
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -20,6 +21,8 @@ from google.genai import types
 
 from app.core.exceptions import ExternalServiceError
 from app.schemas.chat import ChatMessage, ChatRole
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -53,10 +56,18 @@ class ChatModel(Protocol):
     ) -> LLMReply: ...
 
 
+# "Busy, try again later" errors: worth trying the next model for these
+_OVERLOADED_STATUS_CODES = {429, 500, 503, 504}
+
+
 class GeminiChatModel:
-    def __init__(self, client: genai.Client, model: str, temperature: float = 0.2) -> None:
+    def __init__(self, client: genai.Client, models: Sequence[str], temperature: float = 0.2) -> None:
+        if not models:
+            raise ValueError("At least one chat model is required")
         self._client = client
-        self._model = model
+        # The first model is used normally. The others are only tried when it
+        # is overloaded (free-tier models often return "503 high demand").
+        self._models = list(models)
         # Low temperature = more factual, less "creative" answers
         self._temperature = temperature
 
@@ -96,15 +107,27 @@ class GeminiChatModel:
                 )
             ]
 
-        try:
-            response = self._client.models.generate_content(model=self._model, contents=contents, config=config)
-        except genai_errors.APIError as exc:
-            raise ExternalServiceError(f"LLM service error: {exc.message or exc}") from exc
-
+        response = self._generate_with_fallback(contents, config)
         tool_calls = [
             ToolCall(name=call.name or "", arguments=dict(call.args or {})) for call in (response.function_calls or [])
         ]
         return LLMReply(text=_text_of(response), tool_calls=tool_calls)
+
+
+    def _generate_with_fallback(
+        self, contents: list[types.Content], config: types.GenerateContentConfig
+    ) -> types.GenerateContentResponse:
+        last_error: genai_errors.APIError | None = None
+        for model in self._models:
+            try:
+                return self._client.models.generate_content(model=model, contents=contents, config=config)
+            except genai_errors.APIError as exc:
+                if exc.code not in _OVERLOADED_STATUS_CODES:
+                    # e.g. wrong API key or bad request: another model won't help
+                    raise ExternalServiceError(f"LLM service error: {exc.message or exc}") from exc
+                logger.warning("Model %s is unavailable (%s), trying the next one", model, exc.code)
+                last_error = exc
+        raise ExternalServiceError("The LLM service is busy right now. Please try again in a moment.") from last_error
 
 
 def _text_of(response: types.GenerateContentResponse) -> str:
