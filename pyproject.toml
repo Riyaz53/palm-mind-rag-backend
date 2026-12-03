@@ -2,6 +2,8 @@
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# In-memory Qdrant (used in tests) warns that payload indexes do nothing there
+filterwarnings = ["ignore:Payload indexes have no effect:UserWarning"]
 
 [tool.mypy]
 python_version = "3.12"

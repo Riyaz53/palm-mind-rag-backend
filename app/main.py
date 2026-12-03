@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import setup_logging
-from app.routers import health
+from app.routers import documents, health
 
 # Set up logging first so everything after this can log
 setup_logging(settings.log_level)
@@ -32,3 +32,4 @@ register_exception_handlers(app)
 
 # Add the endpoints from each router
 app.include_router(health.router)
+app.include_router(documents.router)
