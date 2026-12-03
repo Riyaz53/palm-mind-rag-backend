@@ -1,7 +1,6 @@
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
+from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 
@@ -15,9 +14,9 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 # Use the same database URL as the app (from .env), not a copy in alembic.ini
+import app.models  # noqa: E402,F401  (registers every table on Base.metadata)
 from app.core.config import settings  # noqa: E402
 from app.core.database import Base  # noqa: E402
-import app.models  # noqa: E402,F401  (registers every table on Base.metadata)
 
 config.set_main_option("sqlalchemy.url", settings.database_url)
 
